@@ -10,8 +10,11 @@ import {
   type UnitCode,
 } from '../../../shared-kernel/index.js';
 import {
+  codePattern,
+  nextCode,
   normalizeCode,
   normalizeName,
+  normalizeSupplierReference,
   parseBatchCapacity,
   parseProductType,
   parseUnitCode,
@@ -21,13 +24,15 @@ import { type ProductView, toProductView } from './product-view.js';
 import { type NewProduct, type ProductFilter, ProductsRepository } from './products.repository.js';
 
 export interface CreateProductCommand {
-  readonly code: string;
+  /** Omitted or empty: the next automatic code for the type. */
+  readonly code?: string;
   readonly name: string;
   readonly type: ProductType;
   readonly stockUnit: string;
   readonly batchCapacity?: string;
   readonly price?: string;
   readonly cost?: string;
+  readonly supplierReference?: string;
 }
 
 export interface UpdateProductCommand {
@@ -39,6 +44,8 @@ export interface UpdateProductCommand {
   /** Pesos per stock unit; an empty string clears it. */
   readonly price?: string;
   readonly cost?: string;
+  /** An empty string clears it. */
+  readonly supplierReference?: string;
   readonly active?: boolean;
 }
 
@@ -62,8 +69,14 @@ export class ProductsService {
   }
 
   @Transactional()
+  async nextCode(type: ProductType): Promise<{ code: string }> {
+    return { code: nextCode(type, await this.products.codesMatching(codePattern(type))) };
+  }
+
+  @Transactional()
   async create(command: CreateProductCommand): Promise<ProductView> {
-    const product = this.build(command);
+    const code = command.code?.trim() ? command.code : (await this.nextCode(command.type)).code;
+    const product = this.build({ ...command, code });
     const id = await this.products.insert(product);
     return toProductView(await this.require(id));
   }
@@ -94,6 +107,9 @@ export class ProductsService {
           }),
       ...(command.price === undefined ? {} : { price: parseMoney(command.price) }),
       ...(command.cost === undefined ? {} : { cost: parseMoney(command.cost) }),
+      ...(command.supplierReference === undefined
+        ? {}
+        : { supplierReference: normalizeSupplierReference(command.supplierReference) }),
       ...(command.active === undefined ? {} : { active: command.active }),
     });
     return toProductView(await this.require(id));
@@ -158,7 +174,7 @@ export class ProductsService {
     return { created: parsed.length - existing.size, skipped: [...existing] };
   }
 
-  private build(command: CreateProductCommand): NewProduct {
+  private build(command: CreateProductCommand & { readonly code: string }): NewProduct {
     if (!isUnitCode(command.stockUnit)) {
       throw new ValidationError(
         'product.invalid_unit',
@@ -175,6 +191,7 @@ export class ProductsService {
         parseBatchCapacity(command.type, stockUnit, command.batchCapacity)?.base ?? null,
       price: parseMoney(command.price),
       cost: parseMoney(command.cost),
+      supplierReference: normalizeSupplierReference(command.supplierReference),
     };
   }
 

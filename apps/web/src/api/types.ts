@@ -42,6 +42,8 @@ export interface Product {
   /** Pesos per stock unit, integer strings. */
   price: string | null;
   cost: string | null;
+  /** The supplier's own code (raw materials, resale goods). */
+  supplierReference: string | null;
   active: boolean;
   activeFormulaVersion: number | null;
   hasDraftFormula: boolean;

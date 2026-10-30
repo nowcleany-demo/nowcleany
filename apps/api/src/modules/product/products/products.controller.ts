@@ -21,7 +21,12 @@ import {
   type RequirementsView,
   type WhereUsedView,
 } from '../formulas/formulas.service.js';
-import { CreateProductDto, ListProductsQuery, UpdateProductDto } from './dto/products.dto.js';
+import {
+  CreateProductDto,
+  ListProductsQuery,
+  NextCodeQuery,
+  UpdateProductDto,
+} from './dto/products.dto.js';
 import type { ProductView } from './product-view.js';
 import { type ImportResult, ProductsService } from './products.service.js';
 
@@ -48,6 +53,13 @@ export class ProductsController {
   @Post()
   create(@Body() body: CreateProductDto): Promise<ProductView> {
     return this.products.create(body);
+  }
+
+  /** The code a new product of this type gets when none is written. */
+  @Permission('products:write')
+  @Get('next-code')
+  nextCode(@Query() query: NextCodeQuery): Promise<{ code: string }> {
+    return this.products.nextCode(query.type);
   }
 
   /** text/csv body with columns codigo; nombre; tipo; unidad; [capacidad_bache]. */

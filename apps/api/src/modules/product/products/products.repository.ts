@@ -16,6 +16,7 @@ export interface ProductRecord {
   readonly batchCapacity: bigint | null;
   readonly price: bigint | null;
   readonly cost: bigint | null;
+  readonly supplierReference: string | null;
   readonly active: boolean;
   readonly activeFormulaVersion: number | null;
   readonly hasDraftFormula: boolean;
@@ -35,6 +36,7 @@ export interface NewProduct {
   readonly batchCapacity: bigint | null;
   readonly price?: bigint | null;
   readonly cost?: bigint | null;
+  readonly supplierReference?: string | null;
 }
 
 @Injectable()
@@ -87,6 +89,7 @@ export class ProductsRepository {
           batch_capacity: product.batchCapacity,
           price: product.price ?? null,
           cost: product.cost ?? null,
+          supplier_reference: product.supplierReference ?? null,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -100,6 +103,16 @@ export class ProductsRepository {
       }
       throw error;
     }
+  }
+
+  /** Codes matching a pattern (POSIX regex), to number the next automatic code. */
+  async codesMatching(pattern: RegExp): Promise<string[]> {
+    const rows = await this.host.tx
+      .selectFrom('products')
+      .select('code')
+      .where(sql<boolean>`code ~ ${pattern.source}`)
+      .execute();
+    return rows.map((row) => row.code);
   }
 
   /**
@@ -156,6 +169,7 @@ export class ProductsRepository {
       batchCapacity?: bigint | null;
       price?: bigint | null;
       cost?: bigint | null;
+      supplierReference?: string | null;
       active?: boolean;
     },
   ): Promise<void> {
@@ -167,6 +181,9 @@ export class ProductsRepository {
         ...(changes.batchCapacity === undefined ? {} : { batch_capacity: changes.batchCapacity }),
         ...(changes.price === undefined ? {} : { price: changes.price }),
         ...(changes.cost === undefined ? {} : { cost: changes.cost }),
+        ...(changes.supplierReference === undefined
+          ? {}
+          : { supplier_reference: changes.supplierReference }),
         ...(changes.active === undefined ? {} : { active: changes.active }),
         updated_at: new Date(),
       })
@@ -184,6 +201,7 @@ export class ProductsRepository {
       'p.batch_capacity',
       'p.price',
       'p.cost',
+      'p.supplier_reference',
       'p.active',
       sql<number | null>`(SELECT f.version FROM formulas f
           WHERE f.product_id = p.id AND f.status = 'ACTIVE')`.as('active_formula_version'),
@@ -202,6 +220,7 @@ function toRecord(row: {
   batch_capacity: bigint | null;
   price: bigint | null;
   cost: bigint | null;
+  supplier_reference: string | null;
   active: boolean;
   active_formula_version: number | null;
   has_draft_formula: boolean;
@@ -215,6 +234,7 @@ function toRecord(row: {
     batchCapacity: row.batch_capacity,
     price: row.price,
     cost: row.cost,
+    supplierReference: row.supplier_reference,
     active: row.active,
     activeFormulaVersion: row.active_formula_version,
     hasDraftFormula: row.has_draft_formula,

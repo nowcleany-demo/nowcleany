@@ -13,6 +13,7 @@ export interface ProductView {
   /** Pesos per stock unit, as an integer string. */
   readonly price: string | null;
   readonly cost: string | null;
+  readonly supplierReference: string | null;
   readonly active: boolean;
   readonly activeFormulaVersion: number | null;
   readonly hasDraftFormula: boolean;
@@ -32,6 +33,7 @@ export function toProductView(product: ProductRecord): ProductView {
         : toQuantityDto(product.batchCapacity, product.stockUnit),
     price: product.price?.toString() ?? null,
     cost: product.cost?.toString() ?? null,
+    supplierReference: product.supplierReference,
     active: product.active,
     activeFormulaVersion: product.activeFormulaVersion,
     hasDraftFormula: product.hasDraftFormula,

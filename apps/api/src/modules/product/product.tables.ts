@@ -13,6 +13,7 @@ export interface ProductTables {
     batch_capacity: bigint | null;
     price: bigint | null;
     cost: bigint | null;
+    supplier_reference: string | null;
     active: Generated<boolean>;
     created_at: Generated<Date>;
     updated_at: Generated<Date>;

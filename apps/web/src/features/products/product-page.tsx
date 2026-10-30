@@ -198,6 +198,11 @@ function ProductRecord({ product, ids }: { product: Product; ids: string[] | und
               )}
             </HeaderField>
           ) : null}
+          {bought ? (
+            <HeaderField label="Referencia de proveedor">
+              {product.supplierReference ?? <span className="text-ink-3">Sin definir</span>}
+            </HeaderField>
+          ) : null}
           {margin !== null ? (
             <HeaderField label="Margen bruto">
               <span className={cn('font-semibold', margin < 0 && 'text-critical')}>{margin} %</span>

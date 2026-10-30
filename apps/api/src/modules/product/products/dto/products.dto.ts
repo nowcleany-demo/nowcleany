@@ -6,9 +6,11 @@ import { PRODUCT_TYPES, type ProductType } from '../../domain/product.js';
 const DECIMAL = /^\d+(\.\d+)?$/;
 
 export class CreateProductDto {
+  /** Omitted or empty: the next automatic code for the type (MP-0001, GR-0001, 00001, RV-0001). */
+  @IsOptional()
   @IsString()
   @MaxLength(40)
-  code!: string;
+  code?: string;
 
   @IsString()
   @MaxLength(160)
@@ -34,6 +36,12 @@ export class CreateProductDto {
   @IsOptional()
   @Matches(/^\d{1,13}$/)
   cost?: string;
+
+  /** The supplier's own code (raw materials, resale goods). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  supplierReference?: string;
 }
 
 export class UpdateProductDto {
@@ -61,9 +69,20 @@ export class UpdateProductDto {
   @Matches(/^(\d{1,13})?$/)
   cost?: string;
 
+  /** "" clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  supplierReference?: string;
+
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+}
+
+export class NextCodeQuery {
+  @IsIn(PRODUCT_TYPES)
+  type!: ProductType;
 }
 
 export class ListProductsQuery {

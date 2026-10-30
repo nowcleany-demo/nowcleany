@@ -35,6 +35,46 @@ export function normalizeCode(raw: string): string {
   return code;
 }
 
+/**
+ * Automatic codes per type: MP-0001, GR-0001, RV-0001 and five digits for finished goods (00224,
+ * as the plant numbers them). The next one follows the highest code with the same shape.
+ */
+const CODE_FORMATS: Record<ProductType, { prefix: string; digits: number }> = {
+  RAW_MATERIAL: { prefix: 'MP-', digits: 4 },
+  BULK: { prefix: 'GR-', digits: 4 },
+  FINISHED_GOOD: { prefix: '', digits: 5 },
+  RESALE: { prefix: 'RV-', digits: 4 },
+};
+
+/** Codes with the automatic shape for a type (used to look up the highest one). */
+export function codePattern(type: ProductType): RegExp {
+  const { prefix, digits } = CODE_FORMATS[type];
+  return new RegExp(`^${prefix}(\\d{${String(digits)},})$`);
+}
+
+export function nextCode(type: ProductType, existing: readonly string[]): string {
+  const { prefix, digits } = CODE_FORMATS[type];
+  const pattern = codePattern(type);
+  let highest = 0;
+  for (const code of existing) {
+    const match = pattern.exec(code);
+    if (match?.[1]) highest = Math.max(highest, Number(match[1]));
+  }
+  return `${prefix}${String(highest + 1).padStart(digits, '0')}`;
+}
+
+/** Optional free text: the supplier's own code for what we buy; empty clears it. */
+export function normalizeSupplierReference(raw: string | undefined): string | null {
+  const reference = raw?.trim().replace(/\s+/g, ' ') ?? '';
+  if (reference.length > 80) {
+    throw new ValidationError(
+      'product.invalid_supplier_reference',
+      'La referencia de proveedor no puede pasar de 80 caracteres.',
+    );
+  }
+  return reference === '' ? null : reference;
+}
+
 export function normalizeName(raw: string): string {
   const name = raw.trim().replace(/\s+/g, ' ');
   if (name.length < 2 || name.length > 160) {

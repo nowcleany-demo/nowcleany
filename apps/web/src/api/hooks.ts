@@ -104,6 +104,14 @@ export const useProducts = (
     queryFn: () => api.get<Product[]>(`/v1/products${query(filter)}`),
   });
 
+/** The automatic code a new product of this type would get. */
+export const useNextProductCode = (type: string, enabled = true) =>
+  useQuery({
+    queryKey: ['products', 'next-code', type],
+    queryFn: () => api.get<{ code: string }>(`/v1/products/next-code${query({ type })}`),
+    enabled,
+  });
+
 export const useProduct = (id: string | undefined) =>
   useQuery({
     queryKey: ['product', id],

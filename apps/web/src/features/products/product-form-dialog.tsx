@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../../api/client';
-import { useAction } from '../../api/hooks';
+import { useAction, useNextProductCode } from '../../api/hooks';
 import type { Product, ProductType } from '../../api/types';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../../components/dialog';
@@ -59,9 +59,13 @@ export function ProductFormDialog({
   const navigate = useNavigate();
   const { can } = useSession();
   const canPrice = can('products:write');
-  const [code, setCode] = useState(product?.code ?? '');
   const [name, setName] = useState(product?.name ?? '');
   const [type, setType] = useState<ProductType>(product?.type ?? 'FINISHED_GOOD');
+  // The code comes filled with the next automatic one for the type; typing replaces it.
+  const nextCode = useNextProductCode(type, !product);
+  const [typedCode, setTypedCode] = useState<string | null>(null);
+  const code = typedCode ?? nextCode.data?.code ?? '';
+  const [supplierReference, setSupplierReference] = useState(product?.supplierReference ?? '');
   const [unit, setUnit] = useState(product?.stockUnit ?? DEFAULT_UNIT.FINISHED_GOOD);
   const [batch, setBatch] = useState(
     product?.batchCapacity ? formatDecimal(product.batchCapacity.quantity) : '',
@@ -74,6 +78,14 @@ export function ProductFormDialog({
   const currentType = product?.type ?? type;
   const showPrice = canPrice && SOLD.includes(currentType);
   const showCost = canPrice && BOUGHT.includes(currentType);
+  const showReference = BOUGHT.includes(currentType);
+  const reference = showReference
+    ? product
+      ? { supplierReference: supplierReference.trim() }
+      : supplierReference.trim()
+        ? { supplierReference: supplierReference.trim() }
+        : {}
+    : {};
   const money = {
     ...(showPrice && (product || parsedPrice) ? { price: parsedPrice ?? '' } : {}),
     ...(showCost && (product || parsedCost) ? { cost: parsedCost ?? '' } : {}),
@@ -87,14 +99,18 @@ export function ProductFormDialog({
             ...(unit === product.stockUnit ? {} : { stockUnit: unit }),
             ...(product.type === 'BULK' ? { batchCapacity: parsedBatch ?? '' } : {}),
             ...money,
+            ...reference,
           })
         : api.post<Product>('/v1/products', {
-            code,
+            // Without a typed code the server assigns the next one (two people creating at once
+            // still get different codes).
+            ...(typedCode?.trim() ? { code: typedCode.trim() } : {}),
             name,
             type,
             stockUnit: unit,
             ...(type === 'BULK' && parsedBatch ? { batchCapacity: parsedBatch } : {}),
             ...money,
+            ...reference,
           }),
     {
       success: (saved) =>
@@ -108,7 +124,9 @@ export function ProductFormDialog({
 
   const valid =
     name.trim().length >= 2 &&
-    (product !== undefined || /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(code.trim())) &&
+    (product !== undefined ||
+      !typedCode?.trim() ||
+      /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(typedCode.trim())) &&
     parsedBatch !== null &&
     (!showPrice || parsedPrice !== null) &&
     (!showCost || parsedCost !== null);
@@ -120,7 +138,7 @@ export function ProductFormDialog({
       title={product ? `Editar ${product.code}` : 'Nuevo producto'}
       description={
         product
-          ? 'El código, el tipo y la unidad no cambian: el historial depende de ellos.'
+          ? 'El código y el tipo no cambian: el historial depende de ellos.'
           : 'Granel y terminados: después de crearlo podrás definir su fórmula.'
       }
       footer={
@@ -156,6 +174,7 @@ export function ProductFormDialog({
                 onChange={(value) => {
                   setType(value);
                   setUnit(DEFAULT_UNIT[value]);
+                  setTypedCode(null);
                 }}
                 options={TYPES}
               />
@@ -166,16 +185,16 @@ export function ProductFormDialog({
             <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
               <Field
                 label="Código"
-                hint="Único; se guarda en mayúsculas (p. ej. 00412 o MP-ENV-5L)."
+                hint="Automático según el tipo; puedes cambiarlo. Único, en mayúsculas."
               >
                 {(props) => (
                   <Input
                     {...props}
                     value={code}
-                    autoFocus
                     maxLength={40}
+                    placeholder={nextCode.isPending ? 'Calculando…' : undefined}
                     onChange={(event) => {
-                      setCode(event.target.value.toUpperCase());
+                      setTypedCode(event.target.value.toUpperCase());
                     }}
                   />
                 )}
@@ -228,13 +247,30 @@ export function ProductFormDialog({
               {...props}
               value={name}
               maxLength={160}
-              autoFocus={Boolean(product)}
+              autoFocus
               onChange={(event) => {
                 setName(event.target.value);
               }}
             />
           )}
         </Field>
+        {showReference ? (
+          <Field
+            label="Referencia de proveedor"
+            hint="El código con que el proveedor identifica este artículo (opcional)."
+          >
+            {(props) => (
+              <Input
+                {...props}
+                value={supplierReference}
+                maxLength={80}
+                onChange={(event) => {
+                  setSupplierReference(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+        ) : null}
         {(product?.type ?? type) === 'BULK' ? (
           <Field
             label={`Capacidad máxima de bache (${unitLabel(unit)})`}

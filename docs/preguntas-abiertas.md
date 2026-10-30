@@ -60,3 +60,10 @@ Cada punto tiene el default que se está usando mientras no haya respuesta. Las 
 | F4  | IVA y plazos                            | IVA 19 % en ventas y compras; 30 días para cobrar a clientes y para pagar a proveedores.                  |
 | F5  | ¿Quién registra cobros y pagos?         | El rol contable. Silvia (recepción) solo ingresa facturas de proveedor y la mercancía.                    |
 | F6  | Datos de demo                           | Seis meses de historia que no mueven el inventario de hoy; el estado de hoy deja algo en cada bandeja.    |
+
+## Productos (2026-10-30)
+
+| #   | Pregunta                                  | Default actual                                                                                                          |
+| --- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| P1  | Formato del código automático de producto | Por tipo: `MP-0001`, `GR-0001`, `RV-0001` y cinco dígitos para terminados (`00311`); se puede reemplazar al crearlo.    |
+| P2  | ¿Qué productos llevan referencia?         | Solo lo que se compra (materia prima y reventa): es el código con que el proveedor identifica el artículo; es opcional. |

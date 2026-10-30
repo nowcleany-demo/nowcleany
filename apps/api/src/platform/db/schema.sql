@@ -40,6 +40,8 @@ CREATE TABLE products (
   -- Pesos (COP) per stock unit: sale price of finished goods, purchase cost of raw materials.
   price          bigint,
   cost           bigint,
+  -- The supplier's own code for what we buy (raw materials, resale goods).
+  supplier_reference text,
   active         boolean     NOT NULL DEFAULT true,
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now()
