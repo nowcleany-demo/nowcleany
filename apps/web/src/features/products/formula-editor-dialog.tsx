@@ -54,12 +54,9 @@ export function FormulaEditorDialog({
 }) {
   const products = useProducts({ active: true });
   const allowed = ALLOWED[product.type];
+  // A new formula starts per 1 L / 1 kg / 1 un: that is how the plant writes its quantities.
   const [batchYield, setBatchYield] = useState(
-    base
-      ? formatDecimal(base.batchYield.quantity)
-      : product.type === 'BULK' && product.batchCapacity
-        ? formatDecimal(product.batchCapacity.quantity)
-        : '1',
+    base ? formatDecimal(base.batchYield.quantity) : '1',
   );
   const [notes, setNotes] = useState(base?.status === 'DRAFT' ? (base.notes ?? '') : '');
   const [lines, setLines] = useState<LineDraft[]>(() => toDraft(base));
@@ -146,12 +143,8 @@ export function FormulaEditorDialog({
     >
       <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
         <Field
-          label={`Rinde por bache (${unitLabel(product.stockUnit)})`}
-          hint={
-            product.type === 'BULK'
-              ? 'Litros que salen de un bache con estas cantidades.'
-              : 'Normalmente 1: las cantidades son por unidad.'
-          }
+          label={`Las cantidades son para (${unitLabel(product.stockUnit)})`}
+          hint={`Deja 1 si escribes las cantidades por cada ${unitLabel(product.stockUnit)}. Si las escribes para un bache completo, pon lo que rinde (p. ej. 2.500).`}
           error={showErrors && !(Number(parsedYield ?? 0) > 0) ? 'Mayor que cero.' : undefined}
         >
           {(props) => (

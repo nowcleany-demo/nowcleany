@@ -20,6 +20,10 @@ import { Button, EmptyState, Input, Panel, Spinner } from '../../components/ui';
 import { formatDate, formatDecimal, parseDecimalInput, unitLabel } from '../../lib/format';
 import { FormulaEditorDialog } from './formula-editor-dialog';
 
+/** "Para 1 L" / "Para 2.500 L": how much product the formula's quantities make. */
+const forYield = (formula: Formula) =>
+  `Para ${formatDecimal(formula.batchYield.quantity)} ${unitLabel(formula.batchYield.unit)}`;
+
 /**
  * How a bulk or finished good is made: the active version (what planning uses), the draft being
  * prepared and its publication (four eyes: whoever defined it does not publish it), and versions.
@@ -63,7 +67,7 @@ export function FormulaSection({ product }: { product: Product }) {
           title={`Fórmula vigente v${String(product.activeFormulaVersion)}`}
           description={
             active.data
-              ? `Rinde ${formatDecimal(active.data.batchYield.quantity)} ${unitLabel(active.data.batchYield.unit)} por bache`
+              ? `Las cantidades son ${forYield(active.data).toLowerCase()} de producto`
               : undefined
           }
           actions={
@@ -92,7 +96,7 @@ export function FormulaSection({ product }: { product: Product }) {
                   {active.data.publishedBy?.name ?? '—'} · definida por {active.data.createdBy.name}
                 </p>
               </div>
-              <RequirementsCalculator product={product} />
+              <RequirementsCalculator product={product} formula={active.data} />
               <Versions product={product} />
             </div>
           )}
@@ -164,8 +168,8 @@ function DraftPanel({
     >
       <FormulaLines formula={draft} />
       <p className="mt-2 text-[13px] text-ink-3">
-        Rinde {formatDecimal(draft.batchYield.quantity)} {unitLabel(draft.batchYield.unit)} por
-        bache{draft.notes ? ` · ${draft.notes}` : ''}
+        Las cantidades son {forYield(draft).toLowerCase()} de producto
+        {draft.notes ? ` · ${draft.notes}` : ''}
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
@@ -216,7 +220,7 @@ function FormulaLines({ formula }: { formula: Formula }) {
       <thead>
         <tr className="border-b border-line text-left text-[12.5px] text-ink-2">
           <th className="py-2 font-medium">Componente</th>
-          <th className="py-2 text-right font-medium">Por bache</th>
+          <th className="py-2 text-right font-medium">{forYield(formula)}</th>
         </tr>
       </thead>
       <tbody>
@@ -271,7 +275,7 @@ function Versions({ product }: { product: Product }) {
   );
 }
 
-function RequirementsCalculator({ product }: { product: Product }) {
+function RequirementsCalculator({ product, formula }: { product: Product; formula: Formula }) {
   const [quantity, setQuantity] = useState('');
   const [result, setResult] = useState<Requirements | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -331,6 +335,14 @@ function RequirementsCalculator({ product }: { product: Product }) {
             Para <Qty value={result.quantity} exact /> hasta materias primas (redondeado hacia
             arriba a 7 decimales):
           </p>
+          {/* One level only: through a bulk, raw materials follow the bulk's own formula. */}
+          {product.type === 'BULK' ? (
+            <p className="mb-3 text-[12.5px] text-ink-3">
+              Cada cantidad de la fórmula × {formatDecimal(result.quantity.quantity)} ÷{' '}
+              {formatDecimal(formula.batchYield.quantity)} (la fórmula está escrita{' '}
+              {forYield(formula).toLowerCase()}).
+            </p>
+          ) : null}
           <ul className="flex flex-col gap-1.5 text-sm">
             {(result.rawMaterials ?? result.components).map((line) => (
               <li key={line.productId} className="flex justify-between gap-3">
