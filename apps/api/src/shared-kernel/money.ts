@@ -9,8 +9,8 @@ function divideRound(a: bigint, b: bigint): bigint {
 }
 
 /**
- * Pesos for a quantity in base units (mg, mL, un) at a price per stock unit (kg, L, un), rounded to the
- * peso: 2 500 000 mg of a product at $8 000/kg = $20 000.
+ * Pesos for a quantity in base units at a price per stock unit (kg, L, un), rounded to the peso:
+ * 2.5 kg (25 000 000 base units) of a product at $8 000/kg = $20 000.
  */
 export function amountFor(baseQuantity: bigint, pricePerUnit: bigint, unitCode: string): bigint {
   if (baseQuantity <= 0n || pricePerUnit <= 0n) return 0n;

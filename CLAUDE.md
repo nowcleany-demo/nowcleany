@@ -115,7 +115,7 @@ Módulos: `identity`, `product`, `inventory`, `sales`, `production`, `purchasing
    `domain/`. Los módulos se usan entre sí por sus servicios (se exportan en `index.ts`).
 2. Un esquema, una conexión y `@Transactional()`: una operación es una transacción, aunque toque varios
    módulos (completar un envasado registra entrada, consumos y merma en la misma transacción).
-3. Cantidades en `bigint` en unidad base (mg, mL, un); nunca `number` para cantidades ni dinero. En DTOs,
+3. Cantidades en `bigint` en unidad base (10⁻⁷ kg, 10⁻⁷ L, un: hasta 7 decimales en kg y L); nunca `number` para cantidades ni dinero. En DTOs,
    cadenas decimales (`"2.5"`) con unidad. Redondeo hacia arriba al calcular requerimientos.
 4. Toda ruta declara `@Permission('x:y')` o `@Public()`; el guard global deniega por defecto. Roles y
    permisos en código: `modules/identity/access.ts`.

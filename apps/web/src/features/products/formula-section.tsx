@@ -231,7 +231,7 @@ function FormulaLines({ formula }: { formula: Formula }) {
               </span>
             </td>
             <td className="py-2 text-right">
-              <Qty value={line.quantity} />
+              <Qty value={line.quantity} exact />
             </td>
           </tr>
         ))}
@@ -328,7 +328,8 @@ function RequirementsCalculator({ product }: { product: Product }) {
       {result ? (
         <div className="mt-4">
           <p className="mb-2 text-[13px] text-ink-2">
-            Para <Qty value={result.quantity} /> hasta materias primas (redondeado hacia arriba):
+            Para <Qty value={result.quantity} exact /> hasta materias primas (redondeado hacia
+            arriba a 7 decimales):
           </p>
           <ul className="flex flex-col gap-1.5 text-sm">
             {(result.rawMaterials ?? result.components).map((line) => (
@@ -336,7 +337,7 @@ function RequirementsCalculator({ product }: { product: Product }) {
                 <EntityLink to="product" id={line.productId}>
                   {line.name}
                 </EntityLink>
-                <Qty value={line.quantity} />
+                <Qty value={line.quantity} exact />
               </li>
             ))}
           </ul>

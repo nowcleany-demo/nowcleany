@@ -1,5 +1,5 @@
 -- SCIP schema: one PostgreSQL schema for the whole application.
--- Quantities are bigint in the base unit of each product's dimension (mg, mL, un).
+-- Quantities are bigint in the base unit of each product's dimension (10^-7 kg, 10^-7 L, un).
 
 -- Users and sessions (roles and permissions live in code: modules/identity/access.ts)
 CREATE TABLE users (

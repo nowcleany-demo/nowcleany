@@ -11,12 +11,15 @@ export function Qty({
   className,
   emphasis = false,
   dimZero = false,
+  exact = false,
 }: {
   value: Q;
   className?: string;
   emphasis?: boolean;
   /** Show zero in muted ink (lists where zero means "nothing to do"). */
   dimZero?: boolean;
+  /** Every decimal the API sends (formulas, up to 7), instead of two rounded up. */
+  exact?: boolean;
 }) {
   const negative = isNegative(value.quantity);
   const zero = isZero(value.quantity);
@@ -30,7 +33,7 @@ export function Qty({
         className,
       )}
     >
-      {formatDecimal(roundUpDecimal(value.quantity))}
+      {formatDecimal(exact ? value.quantity : roundUpDecimal(value.quantity))}
       <span
         className={cn(
           'ml-1 text-[0.85em] font-normal',

@@ -4,7 +4,7 @@ import { BASE_UNIT, type Dimension, type UnitCode, unit } from './units.js';
 const DECIMAL = /^(-)?(\d+)(?:\.(\d+))?$/;
 
 /**
- * An exact amount in the base unit of its dimension (mg, mL or un), held as bigint.
+ * An exact amount in the base unit of its dimension (10^-7 kg, 10^-7 L or un), held as bigint.
  * Never use `number` for quantities: converting to and from decimal strings goes through here.
  */
 export class Quantity {
