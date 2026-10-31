@@ -10,10 +10,12 @@ import { Button, Field, Input } from '../../components/ui';
 const DEMO_ACCOUNTS = [
   ['gerencia@nowcleany.local', 'Gerencia'],
   ['vendedor.a@nowcleany.local', 'Ventas · Andrea'],
+  ['consolidado@nowcleany.local', 'Facturación · Diego'],
   ['planta@nowcleany.local', 'Planta'],
-  ['compras@nowcleany.local', 'Compras'],
-  ['bodega@nowcleany.local', 'Bodega'],
-  ['jefe.tecnico@nowcleany.local', 'Jefe técnico'],
+  ['logistica@nowcleany.local', 'Logística'],
+  ['compras@nowcleany.local', 'Compras · Alfonso'],
+  ['recepcion@nowcleany.local', 'Recepción · Silvia'],
+  ['contable@nowcleany.local', 'Contable'],
 ] as const;
 
 export function LoginPage() {
