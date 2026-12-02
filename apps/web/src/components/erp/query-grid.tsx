@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { cn } from '../ui';
 import { PrintHeader } from './print';
+import { buildXlsx, type XlsxCell } from './xlsx';
 
 export interface QueryColumn<T> {
   key: string;
@@ -28,7 +29,10 @@ export interface QueryColumn<T> {
   align?: 'left' | 'right' | 'center';
   /** Value used to sort by this column (clicking its header). */
   sort?: (row: T) => string | number;
-  /** Plain value for the Excel export; columns without it are left out. */
+  /**
+   * Plain value for the Excel (.xlsx) export; columns without it are left out. Numbers (or plain decimal
+   * strings in right-aligned columns) become numeric cells and "yyyy-mm-dd" becomes a date.
+   */
   csv?: (row: T) => string | number;
   /** Footer cell (totals row). */
   total?: (rows: readonly T[]) => ReactNode;
@@ -245,24 +249,36 @@ function ColumnsMenu({
   );
 }
 
-function csvCell(value: string | number): string {
-  const text = String(value);
-  return /[;"\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+/** A plain decimal ("12,5", "123456.00", "-3") as a number, so Excel can add it up; anything else as is. */
+function numericCell(value: string | number): string | number {
+  if (typeof value === 'number') return value;
+  const text = value.trim();
+  // Leading zeros ("00224") are codes, not amounts.
+  if (!/^-?(0|[1-9]\d*)([.,]\d+)?$/.test(text)) return value;
+  const number = Number(text.replace(',', '.'));
+  return Number.isFinite(number) ? number : value;
 }
 
-export function downloadCsv(
+/** Downloads rows as an Excel workbook (.xlsx) named "<name>-<yyyy-mm-dd>.xlsx". */
+export function downloadExcel(
   name: string,
+  title: string,
   header: readonly string[],
-  rows: readonly (readonly (string | number)[])[],
+  rows: readonly (readonly XlsxCell[])[],
 ) {
-  const lines = [header, ...rows].map((line) => line.map(csvCell).join(';'));
-  const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(buildXlsx(title, header, rows));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = `${name}-${localDate()}.xlsx`;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 0);
+}
+
+function localDate(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }
 
 /**
@@ -401,10 +417,16 @@ export function QueryGrid<T>({
           <button
             type="button"
             onClick={() => {
-              downloadCsv(
+              downloadExcel(
                 exportName ?? title.toLowerCase().replace(/\s+/g, '-'),
+                title,
                 exportable.map((column) => column.header),
-                sorted.map((row) => exportable.map((column) => column.csv?.(row) ?? '')),
+                sorted.map((row) =>
+                  exportable.map((column) => {
+                    const value = column.csv?.(row) ?? '';
+                    return column.align === 'right' ? numericCell(value) : value;
+                  }),
+                ),
               );
             }}
             className="inline-flex h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-[13px] text-ink-2 hover:bg-surface-2 hover:text-ink"

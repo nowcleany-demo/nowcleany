@@ -154,7 +154,7 @@ export function OrdersPage() {
       align: 'right',
       render: (row) => formatUnits(unitsOf(row)),
       sort: unitsOf,
-      csv: (row) => formatUnits(unitsOf(row)),
+      csv: (row) => unitsOf(row),
       total: (rows) => formatUnits(rows.reduce((sum, row) => sum + unitsOf(row), 0)),
     },
     ...(can('planning:read')

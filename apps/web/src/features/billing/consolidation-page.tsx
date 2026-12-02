@@ -316,7 +316,7 @@ export function ConsolidationPage() {
       align: 'right',
       render: (order) => formatUnits(splitOf(order, coverageById.get(order.id)).quantity),
       sort: (order) => splitOf(order, coverageById.get(order.id)).quantity,
-      csv: (order) => formatUnits(splitOf(order, coverageById.get(order.id)).quantity),
+      csv: (order) => splitOf(order, coverageById.get(order.id)).quantity,
       total: (list) =>
         formatUnits(list.reduce((sum, order) => sum + splitOf(order, undefined).quantity, 0)),
     },
@@ -325,7 +325,7 @@ export function ConsolidationPage() {
       header: 'Del stock',
       align: 'right',
       render: (order) => formatUnits(splitOf(order, coverageById.get(order.id)).stock),
-      csv: (order) => formatUnits(splitOf(order, coverageById.get(order.id)).stock),
+      csv: (order) => splitOf(order, coverageById.get(order.id)).stock,
       total: (list) =>
         formatUnits(
           list.reduce((sum, order) => sum + splitOf(order, coverageById.get(order.id)).stock, 0),
@@ -341,7 +341,7 @@ export function ConsolidationPage() {
           <span className={value > 0 ? 'font-medium' : 'text-ink-3'}>{formatUnits(value)}</span>
         );
       },
-      csv: (order) => formatUnits(splitOf(order, coverageById.get(order.id)).production),
+      csv: (order) => splitOf(order, coverageById.get(order.id)).production,
       total: (list) =>
         formatUnits(
           list.reduce(
@@ -362,7 +362,7 @@ export function ConsolidationPage() {
           </span>
         );
       },
-      csv: (order) => formatUnits(splitOf(order, coverageById.get(order.id)).uncovered),
+      csv: (order) => splitOf(order, coverageById.get(order.id)).uncovered,
       total: (list) =>
         formatUnits(
           list.reduce(

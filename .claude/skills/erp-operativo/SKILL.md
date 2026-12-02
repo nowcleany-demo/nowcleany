@@ -56,7 +56,7 @@ Un documento se registra en **una sola pantalla**, nunca en un diálogo ni en pa
   reflejan en la URL.
 - **Grilla densa**: filas de 32–36 px, encabezados que ordenan, números a la derecha con separador de miles,
   **fila de totales** al pie y contador de registros.
-- **Exportar** a Excel (CSV con `;`) e **Imprimir** en la misma franja.
+- **Exportar** a Excel (.xlsx real, `downloadExcel` en `components/erp`: números como número, fechas como fecha) e **Imprimir** en la misma franja.
 - **Doble clic o Enter** sobre una fila abre el documento. Casillas de selección cuando hay acción en lote
   (facturar pedidos, armar remisión, pagar facturas), con la acción en la barra superior.
 - Encabezados fijos (sticky), **paginación** clara (nunca scroll infinito: en auditoría se cita "página 3, fila

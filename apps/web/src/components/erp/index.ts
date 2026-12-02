@@ -10,7 +10,7 @@ export {
 } from './line-grid';
 export { filterLookup, LookupDialog, LookupField, type LookupItem } from './lookup';
 export { PrintHeader } from './print';
-export { downloadCsv, FilterBar, FilterField, type QueryColumn, QueryGrid } from './query-grid';
+export { downloadExcel, FilterBar, FilterField, type QueryColumn, QueryGrid } from './query-grid';
 export { useShortcuts } from './shortcuts';
 export { DocumentToolbar, type ToolbarAction } from './toolbar';
 export { DraftBanner, useDraft } from './draft';
