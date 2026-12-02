@@ -1,20 +1,29 @@
-import { FilePlus2, FileUp, PackageSearch, Printer, TriangleAlert } from 'lucide-react';
+import {
+  FilePlus2,
+  FileSpreadsheet,
+  FileUp,
+  PackageSearch,
+  Printer,
+  TriangleAlert,
+} from 'lucide-react';
 import { type ChangeEvent, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, api } from '../../api/client';
-import { useAction, useStockStatus, useWarehouses } from '../../api/hooks';
-import type { StockStatus } from '../../api/types';
+import { useAction, useProducts, useStockStatus, useWarehouses } from '../../api/hooks';
+import type { Product, StockStatus } from '../../api/types';
 import { useAccess } from '../../app/access';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../../components/dialog';
 import {
   DocumentToolbar,
+  downloadExcel,
   FilterBar,
   FilterField,
   type QueryColumn,
   QueryGrid,
   useWorkTab,
 } from '../../components/erp';
+import { readFirstSheet } from '../../components/erp/xlsx-read';
 import { EntityLink } from '../../components/links';
 import { Qty } from '../../components/qty';
 import { Chip } from '../../components/status';
@@ -294,9 +303,61 @@ export function InventoryPage() {
   );
 }
 
-/** Short task: pick the CSV file exported from Excel; every balance is set to its quantity. */
+const normaliseHeader = (value: string) =>
+  value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+const csvCell = (value: string) =>
+  /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+
+/**
+ * The first sheet of an Excel workbook as the ";" CSV the API takes. Rows keep their sheet number (blank
+ * lines fill the gaps) so errors name the Excel row; rows without a quantity are left out, so the
+ * template can list every product and only the counted ones load.
+ */
+async function excelToCsv(file: File): Promise<string> {
+  const rows = await readFirstSheet(file);
+  const numbers = [...rows.keys()].sort((a, b) => a - b);
+  const headerRow = numbers[0];
+  if (headerRow === undefined) return '';
+  const header = rows.get(headerRow) ?? [];
+  const quantity = header.map(normaliseHeader).indexOf('cantidad');
+  const lines = [header.map(csvCell).join(';')];
+  for (let number = headerRow + 1; number <= (numbers.at(-1) ?? headerRow); number++) {
+    const cells = rows.get(number);
+    const counted = cells && (quantity < 0 || (cells[quantity] ?? '') !== '');
+    lines.push(counted ? header.map((_, i) => csvCell(cells[i] ?? '')).join(';') : '');
+  }
+  return lines.join('\r\n');
+}
+
+/** Template: one row per active product (codes as text, so "00224" keeps its zeros) to fill in Excel. */
+function downloadTemplate(products: readonly Product[], warehouse: string) {
+  downloadExcel(
+    'plantilla-carga-inicial',
+    'Carga inicial',
+    ['codigo', 'nombre', 'tipo', 'unidad', 'bodega', 'cantidad'],
+    [...products]
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((product) => [
+        product.code,
+        product.name,
+        product.typeLabel,
+        unitLabel(product.stockUnit),
+        warehouse,
+        '',
+      ]),
+  );
+}
+
+/**
+ * Short task: pick the Excel workbook (.xlsx) or a CSV; every balance is set to its quantity. The
+ * workbook is read in the browser and sent as the same CSV the API already takes.
+ */
 function InitialLoadDialog({ onClose }: { onClose: () => void }) {
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const products = useProducts({ active: true });
+  const warehouses = useWarehouses();
   const load = useAction(
     (csv: string) =>
       api.post<{ rows: number; movements: number }>('/v1/inventory/initial-load', csv),
@@ -309,15 +370,22 @@ function InitialLoadDialog({ onClose }: { onClose: () => void }) {
   const pick = async (event: ChangeEvent<HTMLInputElement>) => {
     const picked = event.target.files?.[0];
     if (!picked) return;
-    setFile({ name: picked.name, text: await picked.text() });
     load.reset();
+    setReadError(null);
+    setFile(null);
+    try {
+      const excel = /\.xlsx$/i.test(picked.name);
+      setFile({ name: picked.name, text: excel ? await excelToCsv(picked) : await picked.text() });
+    } catch {
+      setReadError('No se pudo leer el archivo. Guárdalo como libro de Excel (.xlsx) o CSV.');
+    }
   };
   return (
     <Dialog
       open
       onClose={onClose}
       title="Carga inicial de inventario"
-      description="Archivo CSV con columnas codigo; cantidad; bodega (código; opcional, la primera bodega si va vacía). Cada saldo queda en la cantidad indicada."
+      description="Libro de Excel (.xlsx) o CSV con columnas codigo, cantidad y bodega (código; si va vacía, la primera bodega). Cada saldo queda en la cantidad indicada; las filas sin cantidad se omiten."
       footer={
         <>
           <Button variant="secondary" size="sm" onClick={onClose}>
@@ -337,20 +405,39 @@ function InitialLoadDialog({ onClose }: { onClose: () => void }) {
         </>
       }
     >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-2 px-3 py-2.5">
+        <span className="text-[13px] text-ink-2">
+          Baja la plantilla con los productos activos, llena la cantidad y súbela.
+        </span>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<FileSpreadsheet className="size-4" />}
+          disabled={!products.data}
+          onClick={() => {
+            downloadTemplate(products.data ?? [], warehouses.data?.[0]?.code ?? '');
+          }}
+        >
+          Plantilla Excel
+        </Button>
+      </div>
       <label className="flex flex-col gap-1">
-        <span className="text-[12px] font-medium text-ink-3">Archivo .csv</span>
+        <span className="text-[12px] font-medium text-ink-3">Archivo .xlsx o .csv</span>
         <input
           type="file"
-          accept=".csv,text/csv"
+          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
           className="text-[13.5px] file:mr-3 file:h-8 file:rounded-[5px] file:border file:border-line-strong file:bg-surface file:px-3 file:text-[13px]"
           onChange={(event) => {
             void pick(event);
           }}
         />
         <span className="text-[12px] text-ink-3">
-          {file ? file.name : 'Separador ; o , — decimales con coma si el separador es ;'}
+          {file ? file.name : 'En CSV: separador ; o , — decimales con coma si el separador es ;'}
         </span>
       </label>
+      {readError ? (
+        <p className="mt-4 rounded-md bg-critical-soft px-4 py-3 text-sm">{readError}</p>
+      ) : null}
       {lineErrors.length > 0 ? (
         <div className="mt-4 rounded-md bg-critical-soft px-4 py-3 text-sm">
           <p className="font-medium">No se cargó nada. Corrige estas filas:</p>
