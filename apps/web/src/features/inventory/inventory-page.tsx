@@ -27,9 +27,18 @@ import { readFirstSheet } from '../../components/erp/xlsx-read';
 import { EntityLink } from '../../components/links';
 import { Qty } from '../../components/qty';
 import { Chip } from '../../components/status';
-import { Button, QueryView } from '../../components/ui';
-import { unitLabel } from '../../lib/format';
-import { csvQty, INPUT, QtyTotal, QueryPanel, ScreenTitle, SELECT, useUrlFilters } from './erp-kit';
+import { Button, cn, QueryView } from '../../components/ui';
+import { formatDecimal, unitLabel } from '../../lib/format';
+import {
+  ConfirmDialog,
+  csvQty,
+  INPUT,
+  QtyTotal,
+  QueryPanel,
+  ScreenTitle,
+  SELECT,
+  useUrlFilters,
+} from './erp-kit';
 
 const FILTERS = { tipo: '', bodega: '', q: '', alertas: '' };
 
@@ -309,26 +318,58 @@ const normaliseHeader = (value: string) =>
 const csvCell = (value: string) =>
   /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
-/**
- * The first sheet of an Excel workbook as the ";" CSV the API takes. Rows keep their sheet number (blank
- * lines fill the gaps) so errors name the Excel row; rows without a quantity are left out, so the
- * template can list every product and only the counted ones load.
- */
-async function excelToCsv(file: File): Promise<string> {
-  const rows = await readFirstSheet(file);
-  const numbers = [...rows.keys()].sort((a, b) => a - b);
-  const headerRow = numbers[0];
-  if (headerRow === undefined) return '';
-  const header = rows.get(headerRow) ?? [];
-  const quantity = header.map(normaliseHeader).indexOf('cantidad');
-  const lines = [header.map(csvCell).join(';')];
-  for (let number = headerRow + 1; number <= (numbers.at(-1) ?? headerRow); number++) {
-    const cells = rows.get(number);
-    const counted = cells && (quantity < 0 || (cells[quantity] ?? '') !== '');
-    lines.push(counted ? header.map((_, i) => csvCell(cells[i] ?? '')).join(';') : '');
-  }
-  return lines.join('\r\n');
+/** A row of the workbook that will load (it has a quantity), as the user wrote it. */
+interface LoadRow {
+  /** Row number in Excel. */
+  line: number;
+  code: string;
+  warehouse: string;
+  quantity: string;
 }
+
+interface LoadFile {
+  name: string;
+  /** The ";" CSV the API takes. */
+  csv: string;
+  rows: LoadRow[];
+  /** Header problems (missing columns), shown instead of the preview. */
+  missing: string[];
+}
+
+/**
+ * The first sheet of an Excel workbook as the ";" CSV the API takes, plus the rows for the preview. Rows
+ * keep their sheet number (blank lines fill the gaps) so errors name the Excel row; rows without a
+ * quantity are left out, so the template can list every product and only the counted ones load.
+ */
+async function readLoadFile(file: File): Promise<LoadFile> {
+  const sheet = await readFirstSheet(file);
+  const numbers = [...sheet.keys()].sort((a, b) => a - b);
+  const headerRow = numbers[0] ?? 1;
+  const header = sheet.get(headerRow) ?? [];
+  const columns = header.map(normaliseHeader);
+  const at = (name: string) => columns.indexOf(name);
+  const missing = ['codigo', 'cantidad'].filter((name) => at(name) < 0);
+  const lines = [header.map(csvCell).join(';')];
+  const rows: LoadRow[] = [];
+  for (let number = headerRow + 1; number <= (numbers.at(-1) ?? headerRow); number++) {
+    const cells = sheet.get(number);
+    const quantity = cells?.[at('cantidad')] ?? '';
+    if (!cells || quantity === '') {
+      lines.push('');
+      continue;
+    }
+    lines.push(header.map((_, i) => csvCell(cells[i] ?? '')).join(';'));
+    rows.push({
+      line: number,
+      code: (cells[at('codigo')] ?? '').toUpperCase(),
+      warehouse: (at('bodega') < 0 ? '' : (cells[at('bodega')] ?? '')).toUpperCase(),
+      quantity,
+    });
+  }
+  return { name: file.name, csv: lines.join('\r\n'), rows, missing };
+}
+
+const QUANTITY = /^\d+([.,]\d{1,7})?$/;
 
 /** Template: one row per active product (codes as text, so "00224" keeps its zeros) to fill in Excel. */
 function downloadTemplate(products: readonly Product[], warehouse: string) {
@@ -350,14 +391,39 @@ function downloadTemplate(products: readonly Product[], warehouse: string) {
 }
 
 /**
- * Short task: pick the Excel workbook (.xlsx, the only format offered); every balance is set to its quantity. The
- * workbook is read in the browser and sent as the same CSV the API already takes.
+ * Short task in three steps: pick the Excel workbook (.xlsx), review what it will load (rows the system
+ * can already tell are wrong are marked and block the load), then confirm. Every balance is set to its
+ * quantity. The workbook is read in the browser and sent as the same CSV the API already takes.
  */
 function InitialLoadDialog({ onClose }: { onClose: () => void }) {
-  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+  const [file, setFile] = useState<LoadFile | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const products = useProducts({ active: true });
   const warehouses = useWarehouses();
+  const firstWarehouse = warehouses.data?.[0]?.code ?? '';
+  const preview = useMemo(() => {
+    const byCode = new Map((products.data ?? []).map((product) => [product.code, product]));
+    const warehouseCodes = new Set((warehouses.data ?? []).map((warehouse) => warehouse.code));
+    return (file?.rows ?? []).map((row) => {
+      const product = byCode.get(row.code);
+      const warehouse = row.warehouse || firstWarehouse;
+      const problem = !product
+        ? 'Código no encontrado'
+        : !warehouseCodes.has(warehouse)
+          ? `No existe la bodega ${warehouse}`
+          : !QUANTITY.test(row.quantity)
+            ? 'Cantidad inválida'
+            : null;
+      return { ...row, product, warehouse, problem };
+    });
+  }, [file, products.data, warehouses.data, firstWarehouse]);
+  const problems = preview.filter((row) => row.problem).length;
+  const byWarehouse = [...new Set(preview.map((row) => row.warehouse))].map((code) => ({
+    code,
+    count: preview.filter((row) => row.warehouse === code).length,
+  }));
+  const ready = file !== null && file.missing.length === 0 && preview.length > 0 && problems === 0;
   const load = useAction(
     (csv: string) =>
       api.post<{ rows: number; movements: number }>('/v1/inventory/initial-load', csv),
@@ -378,7 +444,7 @@ function InitialLoadDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     try {
-      setFile({ name: picked.name, text: await excelToCsv(picked) });
+      setFile(await readLoadFile(picked));
     } catch {
       setReadError('No se pudo leer el archivo. Guárdalo como libro de Excel (.xlsx).');
     }
@@ -387,6 +453,7 @@ function InitialLoadDialog({ onClose }: { onClose: () => void }) {
     <Dialog
       open
       onClose={onClose}
+      size="lg"
       title="Carga inicial de inventario"
       description="Libro de Excel (.xlsx) con columnas codigo, cantidad y bodega (código; si va vacía, la primera bodega). Cada saldo queda en la cantidad indicada; las filas sin cantidad se omiten."
       footer={
@@ -397,10 +464,9 @@ function InitialLoadDialog({ onClose }: { onClose: () => void }) {
           <Button
             size="sm"
             icon={<FileUp className="size-4" />}
-            loading={load.isPending}
-            disabled={!file}
+            disabled={!ready}
             onClick={() => {
-              if (file) load.mutate(file.text, { onSuccess: onClose });
+              setConfirming(true);
             }}
           >
             Cargar archivo
@@ -441,6 +507,92 @@ function InitialLoadDialog({ onClose }: { onClose: () => void }) {
       {readError ? (
         <p className="mt-4 rounded-md bg-critical-soft px-4 py-3 text-sm">{readError}</p>
       ) : null}
+      {file && file.missing.length > 0 ? (
+        <p className="mt-4 rounded-md bg-critical-soft px-4 py-3 text-sm">
+          A la primera fila le faltan columnas: {file.missing.join(', ')}. Usa la plantilla.
+        </p>
+      ) : null}
+      {file?.missing.length === 0 ? (
+        <div className="mt-4">
+          <p className="mb-2 text-[13px] text-ink-2">
+            {preview.length === 0
+              ? 'El archivo no tiene filas con cantidad: no hay nada para cargar.'
+              : `Revisa lo que se va a cargar: ${preview.length === 1 ? '1 saldo' : `${String(preview.length)} saldos`}.`}
+            {problems > 0 ? (
+              <span className="font-medium text-critical">
+                {' '}
+                {problems === 1 ? '1 fila tiene' : `${String(problems)} filas tienen`} problemas:
+                corrígelas en Excel y vuelve a subir el archivo.
+              </span>
+            ) : null}
+          </p>
+          {preview.length > 0 ? (
+            <div className="max-h-80 overflow-auto rounded-md border border-line">
+              <table className="w-full text-[13px]">
+                <thead className="sticky top-0 bg-surface-2 text-left text-[12px] text-ink-3">
+                  <tr>
+                    <th className="px-3 py-1.5 font-medium">Fila</th>
+                    <th className="px-3 py-1.5 font-medium">Código</th>
+                    <th className="px-3 py-1.5 font-medium">Producto</th>
+                    <th className="px-3 py-1.5 font-medium">Bodega</th>
+                    <th className="px-3 py-1.5 text-right font-medium">Cantidad</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.map((row) => (
+                    <tr
+                      key={row.line}
+                      className={cn(
+                        'border-t border-line',
+                        row.problem ? 'bg-critical-soft' : undefined,
+                      )}
+                    >
+                      <td className="px-3 py-1.5 text-ink-3 tabular-nums">{row.line}</td>
+                      <td className="px-3 py-1.5 tabular-nums">{row.code || '—'}</td>
+                      <td className="px-3 py-1.5">
+                        {row.product?.name ?? (
+                          <span className="font-medium text-critical">{row.problem}</span>
+                        )}
+                        {row.product && row.problem ? (
+                          <span className="block text-[12px] font-medium text-critical">
+                            {row.problem}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-1.5">{row.warehouse}</td>
+                      <td className="px-3 py-1.5 text-right font-semibold tabular-nums">
+                        {QUANTITY.test(row.quantity)
+                          ? formatDecimal(row.quantity.replace(',', '.'))
+                          : row.quantity}{' '}
+                        {row.product ? unitLabel(row.product.stockUnit) : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={confirming}
+        title="¿Cargar las existencias del archivo?"
+        description={`${preview.length === 1 ? 'El saldo de 1 producto queda' : `Los saldos de ${String(preview.length)} productos quedan`} en las cantidades del archivo (${byWarehouse.map((group) => `${group.code}: ${String(group.count)}`).join(', ')}). Lo que había en esos productos y bodegas se reemplaza, y queda en el kárdex con tu nombre.`}
+        confirmLabel="Cargar existencias"
+        loading={load.isPending}
+        onClose={() => {
+          setConfirming(false);
+        }}
+        onConfirm={() => {
+          if (!file) return;
+          load.mutate(file.csv, {
+            onSuccess: onClose,
+            onSettled: () => {
+              setConfirming(false);
+            },
+          });
+        }}
+      />
       {lineErrors.length > 0 ? (
         <div className="mt-4 rounded-md bg-critical-soft px-4 py-3 text-sm">
           <p className="font-medium">No se cargó nada. Corrige estas filas:</p>
