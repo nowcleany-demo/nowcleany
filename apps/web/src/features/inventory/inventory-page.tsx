@@ -350,7 +350,7 @@ function downloadTemplate(products: readonly Product[], warehouse: string) {
 }
 
 /**
- * Short task: pick the Excel workbook (.xlsx) or a CSV; every balance is set to its quantity. The
+ * Short task: pick the Excel workbook (.xlsx, the only format offered); every balance is set to its quantity. The
  * workbook is read in the browser and sent as the same CSV the API already takes.
  */
 function InitialLoadDialog({ onClose }: { onClose: () => void }) {
@@ -373,11 +373,14 @@ function InitialLoadDialog({ onClose }: { onClose: () => void }) {
     load.reset();
     setReadError(null);
     setFile(null);
+    if (!/\.xlsx$/i.test(picked.name)) {
+      setReadError('El archivo debe ser un libro de Excel (.xlsx). Usa la plantilla.');
+      return;
+    }
     try {
-      const excel = /\.xlsx$/i.test(picked.name);
-      setFile({ name: picked.name, text: excel ? await excelToCsv(picked) : await picked.text() });
+      setFile({ name: picked.name, text: await excelToCsv(picked) });
     } catch {
-      setReadError('No se pudo leer el archivo. Guárdalo como libro de Excel (.xlsx) o CSV.');
+      setReadError('No se pudo leer el archivo. Guárdalo como libro de Excel (.xlsx).');
     }
   };
   return (
@@ -385,7 +388,7 @@ function InitialLoadDialog({ onClose }: { onClose: () => void }) {
       open
       onClose={onClose}
       title="Carga inicial de inventario"
-      description="Libro de Excel (.xlsx) o CSV con columnas codigo, cantidad y bodega (código; si va vacía, la primera bodega). Cada saldo queda en la cantidad indicada; las filas sin cantidad se omiten."
+      description="Libro de Excel (.xlsx) con columnas codigo, cantidad y bodega (código; si va vacía, la primera bodega). Cada saldo queda en la cantidad indicada; las filas sin cantidad se omiten."
       footer={
         <>
           <Button variant="secondary" size="sm" onClick={onClose}>
@@ -422,17 +425,17 @@ function InitialLoadDialog({ onClose }: { onClose: () => void }) {
         </Button>
       </div>
       <label className="flex flex-col gap-1">
-        <span className="text-[12px] font-medium text-ink-3">Archivo .xlsx o .csv</span>
+        <span className="text-[12px] font-medium text-ink-3">Archivo de Excel (.xlsx)</span>
         <input
           type="file"
-          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           className="text-[13.5px] file:mr-3 file:h-8 file:rounded-[5px] file:border file:border-line-strong file:bg-surface file:px-3 file:text-[13px]"
           onChange={(event) => {
             void pick(event);
           }}
         />
         <span className="text-[12px] text-ink-3">
-          {file ? file.name : 'En CSV: separador ; o , — decimales con coma si el separador es ;'}
+          {file ? file.name : 'Sube la plantilla con la columna cantidad llena.'}
         </span>
       </label>
       {readError ? (
