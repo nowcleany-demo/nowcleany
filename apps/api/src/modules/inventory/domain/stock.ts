@@ -14,7 +14,7 @@ export const MOVEMENT_TYPES = [
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
 export const MOVEMENT_LABELS: Record<MovementType, string> = {
-  INITIAL_LOAD: 'Carga inicial',
+  INITIAL_LOAD: 'Saldo inicial',
   RECEIPT: 'Recepción',
   PRODUCTION_OUTPUT: 'Producción',
   PRODUCTION_CONSUMPTION: 'Consumo de producción',

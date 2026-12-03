@@ -19,6 +19,7 @@ import { CustomerPage } from '../features/customers/customer-page';
 import { CustomersPage } from '../features/customers/customers-page';
 import { InventoryDocsPage } from '../features/inventory/inventory-docs-page';
 import { InventoryPage } from '../features/inventory/inventory-page';
+import { InitialStockPage } from '../features/inventory/initial-stock-page';
 import { KardexPage } from '../features/inventory/kardex-page';
 import { WarehousesPage } from '../features/inventory/warehouses-page';
 import { ShipmentFormPage } from '../features/logistics/shipment-form-page';
@@ -177,6 +178,10 @@ export const router = createBrowserRouter([
       { path: 'inventario/kardex', element: panel('kardex', <KardexPage />) },
       { path: 'inventario/bodegas', element: panel('warehouses', <WarehousesPage />) },
       { path: 'inventario/documentos', element: panel('inventoryDocs', <InventoryDocsPage />) },
+      {
+        path: 'inventario/saldo-inicial',
+        element: panel('initialStock', <InitialStockPage />, 'inventory:initial-load'),
+      },
       { path: 'productos/:id', element: entity('product', <ProductPage />) },
       { path: 'catalogo', element: panel('catalog', <CatalogPage />) },
       { path: 'usuarios', element: panel('users', <UsersPage />) },

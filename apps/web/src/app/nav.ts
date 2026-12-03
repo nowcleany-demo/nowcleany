@@ -7,6 +7,7 @@ import {
   Contact,
   Factory,
   FilePlus2,
+  FileUp,
   FileText,
   Gauge,
   HandCoins,
@@ -48,6 +49,7 @@ export type Panel =
   | 'inventory'
   | 'kardex'
   | 'inventoryDocs'
+  | 'initialStock'
   | 'warehouses'
   | 'purchasing'
   | 'receiving'
@@ -170,6 +172,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
             to: '/inventario/documentos',
             label: 'Ajustes, traslados y mermas',
             icon: Wrench,
+          },
+          {
+            panel: 'initialStock',
+            to: '/inventario/saldo-inicial',
+            label: 'Saldo inicial',
+            icon: FileUp,
           },
         ],
       },

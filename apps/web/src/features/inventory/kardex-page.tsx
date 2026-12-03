@@ -23,7 +23,7 @@ import { csvQty, INPUT, QtyTotal, QueryPanel, ScreenTitle, SELECT, useUrlFilters
 const FILTERS = { producto: '', bodega: '', tipo: '', desde: '', hasta: '' };
 
 const MOVEMENT_TYPES: readonly { value: string; label: string }[] = [
-  { value: 'INITIAL_LOAD', label: 'Carga inicial' },
+  { value: 'INITIAL_LOAD', label: 'Saldo inicial' },
   { value: 'RECEIPT', label: 'Entrada de almacén' },
   { value: 'PRODUCTION_OUTPUT', label: 'Entrada de producción' },
   { value: 'PRODUCTION_CONSUMPTION', label: 'Consumo de producción' },

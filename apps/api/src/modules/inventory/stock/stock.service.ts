@@ -346,7 +346,7 @@ export class StockService {
     await this.post({
       kind: 'INITIAL_LOAD',
       reference: null,
-      note: 'Carga inicial por archivo',
+      note: 'Saldo inicial por archivo',
       entries,
     });
     return { rows: rows.length, movements: entries.length };
