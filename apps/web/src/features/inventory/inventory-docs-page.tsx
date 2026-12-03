@@ -163,6 +163,8 @@ export function InventoryDocsPage() {
   const codes = (warehouses.data ?? []).map((item) => item.code);
   const warehouse = form.warehouse || (codes[0] ?? '');
   const toWarehouse = form.toWarehouse || (codes.find((code) => code !== warehouse) ?? '');
+  const warehouseName = (code: string) =>
+    (warehouses.data ?? []).find((item) => item.code === code)?.name ?? code;
   const balanceOf = (productId: string) => balances.get(productId)?.get(warehouse);
 
   const lines = form.rows.filter(filled);
@@ -196,14 +198,6 @@ export function InventoryDocsPage() {
         countedQuantity: quantity,
         reason: note,
       });
-    } else if (form.type === 'TRANSFER') {
-      await api.post('/v1/inventory/transfers', {
-        productId: row.productId,
-        quantity,
-        from: warehouse,
-        to: toWarehouse,
-        ...(note ? { note } : {}),
-      });
     } else {
       await api.post('/v1/inventory/waste', {
         productId: row.productId,
@@ -220,24 +214,34 @@ export function InventoryDocsPage() {
     const failed: LineRow[] = [];
     const errors: Record<number, string> = {};
     let done = 0;
-    if (form.type === 'RECEIPT') {
+    if (form.type === 'RECEIPT' || form.type === 'TRANSFER') {
+      // One document with all its lines: everything is registered or nothing is.
+      const docLines = parsed.map(({ row, quantity }) => ({
+        productId: row.productId,
+        quantity: quantity ?? '0',
+      }));
+      const note = form.reason.trim();
       try {
-        await api.post('/v1/inventory/receipts', {
-          warehouse,
-          ...(form.document.trim() ? { document: form.document.trim() } : {}),
-          ...(form.reason.trim() ? { note: form.reason.trim() } : {}),
-          lines: parsed.map(({ row, quantity }) => ({
-            productId: row.productId,
-            quantity: quantity ?? '0',
-          })),
-        });
+        await (form.type === 'RECEIPT'
+          ? api.post('/v1/inventory/receipts', {
+              warehouse,
+              ...(form.document.trim() ? { document: form.document.trim() } : {}),
+              ...(note ? { note } : {}),
+              lines: docLines,
+            })
+          : api.post('/v1/inventory/transfers', {
+              from: warehouse,
+              to: toWarehouse,
+              ...(note ? { note } : {}),
+              lines: docLines,
+            }));
         done = parsed.length;
       } catch (error) {
         toast.show({ tone: 'error', message: errorMessage(error) });
         failed.push(...lines);
       }
     } else {
-      // The API takes one product per operation: one movement per line, in order.
+      // Adjustments and waste are one operation per product: one per line, in order.
       for (const { row, quantity } of parsed) {
         try {
           await send(row, quantity ?? '0');
@@ -341,7 +345,7 @@ export function InventoryDocsPage() {
             {form.type === 'ADJUSTMENT'
               ? 'El saldo de la bodega queda igual a lo contado; la diferencia se registra con tu nombre y el motivo.'
               : form.type === 'TRANSFER'
-                ? 'Sale de la bodega de origen y entra a la de destino.'
+                ? 'Todos los productos salen de la bodega de origen y entran a la de destino en un solo documento.'
                 : form.type === 'WASTE'
                   ? 'Lo perdido sale del inventario: granel sobrante, producto dañado o derramado.'
                   : 'Mercancía que entra sin orden de compra. Lo pedido a proveedores entra con la entrada de almacén.'}{' '}
@@ -517,7 +521,11 @@ export function InventoryDocsPage() {
       <ConfirmDialog
         open={confirming}
         title={`¿Registrar ${kind.label.toLowerCase()}?`}
-        description={`Se ${lines.length === 1 ? 'registra 1 movimiento' : `registran ${String(lines.length)} movimientos`} en el kárdex con tu nombre${form.type === 'TRANSFER' ? '' : ` en la bodega ${warehouse === 'PLANTA' ? 'Planta' : 'Despacho'}`}. No se pueden borrar: un error se corrige con otro ajuste.`}
+        description={
+          form.type === 'TRANSFER'
+            ? `Se ${lines.length === 1 ? 'traslada 1 producto' : `trasladan ${String(lines.length)} productos`} de ${warehouseName(warehouse)} a ${warehouseName(toWarehouse)} en un solo documento, con tu nombre. No se puede borrar: un error se corrige con otro traslado.`
+            : `Se ${lines.length === 1 ? 'registra 1 movimiento' : `registran ${String(lines.length)} movimientos`} en el kárdex con tu nombre en ${warehouseName(warehouse)}. No se pueden borrar: un error se corrige con otro ajuste.`
+        }
         confirmLabel="Registrar"
         loading={saving}
         onClose={() => {

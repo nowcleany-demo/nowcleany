@@ -82,11 +82,11 @@ export class StockController {
   @Post('transfers')
   transfer(@Body() body: TransferDto): Promise<OperationResult> {
     return this.stock.transfer({
-      line: {
-        productId: body.productId,
-        quantity: body.quantity,
-        ...(body.unit ? { unit: body.unit } : {}),
-      },
+      lines: body.lines.map((line) => ({
+        productId: line.productId,
+        quantity: line.quantity,
+        ...(line.unit ? { unit: line.unit } : {}),
+      })),
       fromCode: body.from,
       toCode: body.to,
       ...(body.note ? { note: body.note } : {}),

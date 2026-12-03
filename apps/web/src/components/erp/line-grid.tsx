@@ -1,4 +1,4 @@
-import { Search, Trash2 } from 'lucide-react';
+import { Plus, Search, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { formatCop, parseDecimalInput, unitLabel } from '../../lib/format';
 import { cn } from '../ui';
@@ -52,7 +52,7 @@ const CELL_INPUT =
 /**
  * The line grid of a document, typed like a spreadsheet: write the code or the name and pick the product
  * from the list (or F2), Enter moves to the quantity and then to the next line; a new line appears
- * after the last one.
+ * after the last one (or with «Agregar producto»).
  * Ctrl+Supr removes the line.
  */
 export function LineGrid({
@@ -382,6 +382,22 @@ export function LineGrid({
           </tbody>
         </table>
       </div>
+      {disabled ? null : (
+        <div className="no-print border-b border-line px-2 py-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              const added = newLine();
+              onChange([...rows, added]);
+              setFocus({ key: added.key, field: 'code' });
+            }}
+            className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-[13px] font-medium text-brand hover:bg-brand-soft"
+          >
+            <Plus aria-hidden className="size-3.5" />
+            Agregar producto
+          </button>
+        </div>
+      )}
       <LookupDialog
         open={lookup !== null}
         title="Buscar producto"

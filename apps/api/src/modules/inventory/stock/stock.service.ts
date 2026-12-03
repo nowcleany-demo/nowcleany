@@ -228,10 +228,10 @@ export class StockService {
     });
   }
 
-  /** Moves a product from one warehouse to another. */
+  /** Moves one or more products from one warehouse to another in a single operation. */
   @Transactional()
   async transfer(command: {
-    line: QuantityInput;
+    lines: readonly QuantityInput[];
     fromCode: string;
     toCode: string;
     note?: string;
@@ -240,22 +240,28 @@ export class StockService {
     const { fromCode, toCode } = command;
     requireDifferentWarehouses(fromCode, toCode);
     const [from, to] = [this.warehouse(warehouses, fromCode), this.warehouse(warehouses, toCode)];
-    const [line] = await this.resolve([command.line]);
-    if (!line) throw new Error('Línea de traslado vacía');
-    const quantity = requirePositive(line.quantity, line.product.code).base;
+    const lines = await this.resolve(command.lines);
     return this.post({
       kind: 'TRANSFER',
       reference: null,
       note: command.note ?? null,
-      entries: [
-        {
-          warehouseId: from.id,
-          productId: line.product.id,
-          type: 'TRANSFER_OUT',
-          delta: -quantity,
-        },
-        { warehouseId: to.id, productId: line.product.id, type: 'TRANSFER_IN', delta: quantity },
-      ],
+      entries: lines.flatMap((line) => {
+        const quantity = requirePositive(line.quantity, line.product.code).base;
+        return [
+          {
+            warehouseId: from.id,
+            productId: line.product.id,
+            type: 'TRANSFER_OUT' as const,
+            delta: -quantity,
+          },
+          {
+            warehouseId: to.id,
+            productId: line.product.id,
+            type: 'TRANSFER_IN' as const,
+            delta: quantity,
+          },
+        ];
+      }),
     });
   }
 

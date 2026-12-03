@@ -59,7 +59,15 @@ export class ReceiptDto {
   note?: string;
 }
 
-export class TransferDto extends QuantityLineDto {
+export class TransferDto {
+  /** Products moved together: one document, all or nothing. */
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => QuantityLineDto)
+  lines!: QuantityLineDto[];
+
   @IsString()
   @MaxLength(20)
   from!: string;
